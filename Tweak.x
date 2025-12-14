@@ -3,12 +3,12 @@
 #import <AVKit/AVKit.h>
 #import <UIKit/UIKit.h>
 
-#import "../YTVideoOverlay/Header.h"
-#import "../YTVideoOverlay/Init.x"
-#import "../YouTubeHeader/YTColor.h"
-#import "../YouTubeHeader/YTMainAppVideoPlayerOverlayViewController.h"
-#import "../YouTubeHeader/YTMainAppControlsOverlayView.h"
-#import "../YouTubeHeader/YTPlayerViewController.h"
+#import "YTVideoOverlay/Header.h"
+#import "YTVideoOverlay/Init.x"
+#import "YouTubeHeader/YTColor.h"
+#import "YouTubeHeader/YTMainAppVideoPlayerOverlayViewController.h"
+#import "YouTubeHeader/YTMainAppControlsOverlayView.h"
+#import "YouTubeHeader/YTPlayerViewController.h"
 
 #define TweakKey @"YouTimeStamp"
 #define BACKGROUND_ALPHA 0.6
@@ -25,7 +25,6 @@
 @end
 
 @interface YTMainAppControlsOverlayView (YouTimeStamp)
-@property (retain, nonatomic) YTQTMButton *timestampButton;
 @property (retain, nonatomic) UIView *timestampBackgroundView;
 @property (nonatomic, assign) YTPlayerViewController *playerViewController;
 - (void)didPressYouTimeStamp:(id)arg;
@@ -36,7 +35,6 @@
 @end
 
 @interface YTInlinePlayerBarContainerView (YouTimeStamp)
-@property (retain, nonatomic) YTQTMButton *timestampButton;
 @property (retain, nonatomic) UIView *timestampBackgroundView;
 @property (nonatomic, strong) YTInlinePlayerBarController *delegate;
 - (void)didPressYouTimeStamp:(id)arg;
@@ -121,28 +119,20 @@ static UIView *createTimestampBackgroundView() {
   */
 %group Top
 %hook YTMainAppControlsOverlayView
-%property (retain, nonatomic) YTQTMButton *timestampButton;
 %property (retain, nonatomic) UIView *timestampBackgroundView;
 
-// Modify the initializers to add the custom timestamp button with background
+// Modify the initializers to create the background view
 - (id)initWithDelegate:(id)delegate {
     self = %orig;
-    self.timestampButton = [self createButton:TweakKey accessibilityLabel:@"Copy Timestamp" selector:@selector(didPressYouTimeStamp:)];
     // Create the semi-black circular background view
     self.timestampBackgroundView = createTimestampBackgroundView();
     return self;
 }
 - (id)initWithDelegate:(id)delegate autoplaySwitchEnabled:(BOOL)autoplaySwitchEnabled {
     self = %orig;
-    self.timestampButton = [self createButton:TweakKey accessibilityLabel:@"Copy Timestamp" selector:@selector(didPressYouTimeStamp:)];
     // Create the semi-black circular background view
     self.timestampBackgroundView = createTimestampBackgroundView();
     return self;
-}
-
-// Modify methods that retrieve a button from an ID to return our custom button
-- (YTQTMButton *)button:(NSString *)tweakId {
-    return [tweakId isEqualToString:TweakKey] ? self.timestampButton : %orig;
 }
 - (UIImage *)buttonImage:(NSString *)tweakId {
     return [tweakId isEqualToString:TweakKey] ? timestampImage(@"3") : %orig;
@@ -157,7 +147,7 @@ static UIView *createTimestampBackgroundView() {
 // Custom method to update the background position
 %new
 - (void)updateTimestampBackgroundPosition {
-    YTQTMButton *timestampButton = self.timestampButton;
+    YTQTMButton *timestampButton = self.overlayButtons[TweakKey];
     UIView *backgroundView = self.timestampBackgroundView;
 
     if (!timestampButton || !backgroundView) return;
@@ -201,21 +191,14 @@ static UIView *createTimestampBackgroundView() {
   */
 %group Bottom
 %hook YTInlinePlayerBarContainerView
-%property (retain, nonatomic) YTQTMButton *timestampButton;
 %property (retain, nonatomic) UIView *timestampBackgroundView;
 
-// Modify the initializer to add the custom timestamp button with background
+// Modify the initializer to create the background view
 - (id)init {
     self = %orig;
-    self.timestampButton = [self createButton:TweakKey accessibilityLabel:@"Copy Timestamp" selector:@selector(didPressYouTimeStamp:)];
     // Create the semi-black circular background view
     self.timestampBackgroundView = createTimestampBackgroundView();
     return self;
-}
-
-// Modify methods that retrieve a button from an ID to return our custom button
-- (YTQTMButton *)button:(NSString *)tweakId {
-    return [tweakId isEqualToString:TweakKey] ? self.timestampButton : %orig;
 }
 - (UIImage *)buttonImage:(NSString *)tweakId {
     return [tweakId isEqualToString:TweakKey] ? timestampImage(@"3") : %orig;
@@ -230,7 +213,7 @@ static UIView *createTimestampBackgroundView() {
 // Custom method to update the background position to join with fullscreen circle
 %new
 - (void)updateTimestampBackgroundPosition {
-    YTQTMButton *timestampButton = self.timestampButton;
+    YTQTMButton *timestampButton = self.overlayButtons[TweakKey];
     UIView *backgroundView = self.timestampBackgroundView;
 
     if (!timestampButton || !backgroundView) return;
@@ -297,7 +280,10 @@ static UIView *createTimestampBackgroundView() {
 %end
 
 %ctor {
-    initYTVideoOverlay(TweakKey);
+    initYTVideoOverlay(TweakKey, @{
+        AccessibilityLabelKey: @"Copy Timestamp",
+        SelectorKey: @"didPressYouTimeStamp:"
+    });
     %init(Main);
     %init(Top);
     %init(Bottom);
